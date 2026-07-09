@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="Logo.png">
+    <title>Mafia Helper</title>
+</head>
+<body>
+
+<div id="players"></div>
+
+<style>
+    #players {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        max-width: 800px;
+    }
+
+    .player-card {
+        border: 1px solid black;
+        padding: 10px;
+        border-radius: 8px;
+    }
+    #toggle-btn {
+        border: none;
+        background: none;
+        cursor: pointer;
+    }
+    #toggle-img {
+        width: 16px;
+        opacity: 0.5;
+    }
+    .status-icon {
+        width: 32px;
+        opacity: 0.25;
+        cursor: pointer;
+    }
+</style>
+
+<script>
+    const EdenItems = [
+        "Карандаши",
+        "Ням Сердце",
+        "Счастливая нога",
+        "Какашка",
+        "Берсерк",
+        "Лохмотья Лазаря",
+        "Святая карта",
+        "Библия",
+        "Книга Белиала",
+        "Некрономикон",
+        "Книга Теней",
+        "Книга Откровений",
+        "Сатанинская библия",
+        "Книга Мёртвых",
+        "Бронежилет",
+        "Инкуб",
+        "Саранча всадника",
+    ];
+    const Books = [
+        "Библия",
+        "Книга Белиала",
+        "Некрономикон",
+        "Книга Теней",
+        "Книга Откровений",
+        "Сатанинская библия",
+        "Книга Мёртвых",
+    ];
+    const roles = {
+        "-": [],
+        "Эдем": [],
+        "Мирный": [
+            "Айзек",
+            "Магдалина",
+            "Каин",
+            "???",
+            "Самсон",
+            "Лазарь",
+            "Лост",
+            "Кипер",
+            "Забытый",
+            "Вифания",
+            "Яков и Исав",
+        ],
+        "Демон": [
+            "Иуда",
+            "Азазель",
+            "Ева",
+            "Лилит",
+            "Апполион",
+        ],
+    };
+    const roleData = {
+        "Магдалина": {hp: 4, maxHp: 4,},
+        "Каин": {hp: 2, maxHp: 2,},
+        "???": {
+            hp: 3,
+            maxHp: 0,
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                <input
+                    type="number"
+                    value="3"
+                    placeholder="Остаток">`;
+            }
+        },
+        "Лост": {
+            hp: 0,
+            maxHp: 0,
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                <input
+                    type="number"
+                    value="2"
+                    placeholder="Остаток">`;
+            }
+        },
+        "Кипер": {hp: 2, maxHp: 0,},
+        "Забытый": {hp: 2, maxHp: "2?",},
+        "Яков и Исав": {
+            hp: 4,
+            maxHp: 4,
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                <input
+                    type="number"
+                    min="0" max="10" value="0">`;
+            }
+        },
+        "Азазель": {hp: 2, maxHp: 3,},
+        "Лилит": {
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                <input type="number" min="0" max="10" value="0">
+                <input type="number" min="0" max="10" value="0">
+                <input type="number" min="0" max="10" value="0">`;
+            }
+        },
+        "Апполион": {
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                <input
+                    type="number"
+                    value="4"
+                    placeholder="Остаток">`;
+            }
+        },
+        "Вифания": {
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                Предмет:
+                <span class="eden-item">Не выбран</span>
+                <button class="roll-item">🎲</button>
+                <input type="text">
+            `;
+                const itemText = panel.querySelector(".eden-item");
+                const rollButton = panel.querySelector(".roll-item");
+
+                rollButton.addEventListener("click", () => {
+                    const item =
+                        Books[Math.floor(Math.random() * Books.length)];
+
+                    players[playerId].item = item;
+                    itemText.textContent = item;
+                });
+            }
+        },
+        "Эдем": {
+            createUI(panel, playerId) {
+                panel.innerHTML = `
+                Предмет:
+                <span class="eden-item">Не выбран</span>
+                <button class="roll-item">🎲</button>
+                <input type="text">
+            `;
+                const itemText = panel.querySelector(".eden-item");
+                const rollButton = panel.querySelector(".roll-item");
+
+                rollButton.addEventListener("click", () => {
+                    const item =
+                        EdenItems[Math.floor(Math.random() * EdenItems.length)];
+
+                    players[playerId].item = item;
+                    itemText.textContent = item;
+                });
+            }
+        }
+    };
+    const players = {};
+
+    const container = document.getElementById("players");
+
+    for (let i = 1; i <= 10; i++) {
+        players[i] = {
+            team: "-",
+            role: null,
+            hp: 3
+        };
+
+        const playerDiv = document.createElement("div");
+        playerDiv.className = "player-card";
+
+        playerDiv.innerHTML = `
+        <b>Игрок ${i}</b>
+        <select class="team-select">
+                ${Object.keys(roles).map(role =>
+            `<option value="${role}">${role}</option>`
+        ).join("")}
+            </select>
+        <select class="role-select" style="display:none"></select>
+
+        <div class="icons">
+            <img class="status-icon" src="Mantle.png">
+            <img class="status-icon" src="Poop.png">
+            <img class="status-icon" src="Lazarus.png">
+            <img class="status-icon" src="Flight.png">
+            <img class="status-icon" src="Mantle.png">
+        </div>
+        <button class="minus">◀</button>
+        <span class="hp">3</span>/<span class="max-hp">3</span>
+        <button class="plus">▶</button>
+        <input type="number" id="target" min="0" max="10" value="0">
+        <div class="extra-panel"></div>
+    `;
+        const hpText = playerDiv.querySelector(".hp");
+        playerDiv.querySelector(".minus").addEventListener("click", () => {
+            players[i].hp--;
+            hpText.textContent = players[i].hp;
+        });
+        playerDiv.querySelector(".plus").addEventListener("click", () => {
+            players[i].hp++;
+            hpText.textContent = players[i].hp;
+        });
+        const teamSelect = playerDiv.querySelector(".team-select");
+        const roleSelect = playerDiv.querySelector(".role-select");
+        teamSelect.addEventListener("change", () => {
+            players[i].team = teamSelect.value;
+            const selectedTeam = teamSelect.value;
+            const availableRoles = roles[selectedTeam];
+
+            roleSelect.innerHTML = "";
+
+            if (availableRoles.length === 0) {
+                roleSelect.style.display = "none";
+                players[i].role = "";
+                applyRole(i, null, teamSelect.value);
+                return;
+            }
+
+            availableRoles.forEach(role => {
+                const option = document.createElement("option");
+                option.value = role;
+                option.textContent = role;
+                roleSelect.appendChild(option);
+            });
+            applyRole(i, availableRoles[0], teamSelect.value);
+            roleSelect.style.display = "";
+        });
+        roleSelect.addEventListener("change", () => {
+            applyRole(i, roleSelect.value, players[i].team);
+        });
+        const icons = playerDiv.querySelectorAll(".status-icon");
+        icons.forEach((icon, index) => {
+            icon.addEventListener("click", () => {
+                icon.style.opacity =
+                    icon.style.opacity == "1"
+                        ? "0.25"
+                        : "1";
+            });
+        });
+        container.appendChild(playerDiv);
+        players[i].teamSelect = teamSelect;
+        players[i].roleSelect = roleSelect;
+        players[i].element = playerDiv;
+    }
+</script>
+
+<input type="number" id="check1" min="0" max="10">
+<input type="number" id="check2" min="0" max="10">
+<button id="checkButton">Проверить</button>
+<div id="result">
+</div>
+
+<div id="randomizer">
+    Мирных:
+    <input type="number" id="count-good" min="0" max="10" value="4">
+
+    Демонов:
+    <input type="number" id="count-bad" min="0" max="10" value="3">
+
+    Эдем:
+    <input type="number" id="count-eden" min="0" max="10" value="1">
+
+    <button id="randomize">Рандом</button>
+    <button id="reset">Сброс</button>
+    <button id="nextDay">Следующий день</button>
+
+</div>
+
+</body>
+</html>
+
+<script>
+    document.getElementById("reset").addEventListener("click", () => {
+        for (const id in players) {
+            const player = players[id];
+
+            player.team = "-";
+            player.role = null;
+            player.hp = 3;
+
+            player.teamSelect.value = "-";
+            player.roleSelect.style.display = "none";
+            player.element
+                .querySelector(".extra-panel")
+                .innerHTML = "";
+            player.element
+                .querySelector(".hp")
+                .textContent = "3";
+
+            player.element
+                .querySelectorAll(".status-icon")
+                .forEach(icon => {
+                    icon.style.opacity = "0.25";
+                });
+        }
+    });
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+
+            [array[i], array[j]] =
+                [array[j], array[i]];
+        }
+
+        return array;
+    }
+    document.getElementById("randomize").addEventListener("click", () => {
+        const goodCount =
+            Number(document.getElementById("count-good").value);
+        const badCount =
+            Number(document.getElementById("count-bad").value);
+        const edenCount =
+            Number(document.getElementById("count-eden").value);
+        const teams = [];
+        if (goodCount > roles["Мирный"].length) {
+            alert("Недостаточно мирных ролей!");
+            return;
+        }
+        if (badCount > roles["Демон"].length) {
+            alert("Недостаточно ролей демонов!");
+            return;
+        }
+        const freeRoles = {
+            "Мирный": shuffle([...roles["Мирный"]]),
+            "Демон": shuffle([...roles["Демон"]])
+        };
+        for (let i = 0; i < goodCount; i++) {
+            teams.push("Мирный");
+        }
+        for (let i = 0; i < badCount; i++) {
+            teams.push("Демон");
+        }
+        for (let i = 0; i < edenCount; i++) {
+            teams.push("Эдем");
+        }
+        shuffle(teams);
+        for (let id = 1; id <= 10; id++) {
+            let team = teams[id - 1];
+            const player = players[id];
+
+            if (!team) {team = "-";}
+            player.team = team;
+            player.teamSelect.value = team;
+            player.teamSelect.dispatchEvent(new Event("change"));
+
+            let role = "";
+
+            if (team === "Мирный") {
+                role = freeRoles["Мирный"].pop();
+            }
+            else if (team === "Демон") {
+                role = freeRoles["Демон"].pop();
+            }
+
+            player.role = role;
+
+            if (player.roleSelect.options.length > 0) {
+                player.roleSelect.value = role;
+            }
+            applyRole(id, role, team);
+
+            // Сброс иконок
+            player.element
+                .querySelectorAll(".status-icon")
+                .forEach(icon => {
+                    icon.style.opacity = "0.25";
+                });
+        }
+    });
+    document.getElementById("checkButton").addEventListener("click", () => {
+        const id1 = Number(document.getElementById("check1").value);
+        const id2 = Number(document.getElementById("check2").value);
+
+        const result = comparePlayers(id1, id2);
+
+        const resultDiv = document.getElementById("result");
+
+        resultDiv.style.color = result;
+        resultDiv.textContent = result.toUpperCase();
+    });
+    function getPlayerInfo(id) {
+        if (id < 1 || id > 10) {
+            return null;
+        }
+
+        const player = players[id];
+
+        if (!player || player.team === "-") {
+            return null;
+        }
+
+        return player;
+    }
+    function comparePlayers(id1, id2) {
+        const p1 = getPlayerInfo(id1);
+        const p2 = getPlayerInfo(id2);
+
+        // Эдем + пустой
+        if (
+            (!p1 && p2?.team === "Эдем") ||
+            (!p2 && p1?.team === "Эдем")
+        ) {
+            return "black";
+        }
+
+        // Любой + пустой
+        if (!p1 || !p2) {
+            return "blue";
+        }
+
+        // Айзек
+        if (p1.role === "Айзек" || p2.role === "Айзек") {
+            return "blue";
+        }
+
+        // Эдем + кто угодно
+        if (
+            p1.team === "Эдем" ||
+            p2.team === "Эдем"
+        ) {
+            return "blue";
+        }
+
+        const team1 = getDetectTeam(p1);
+        const team2 = getDetectTeam(p2);
+
+        if (team1 === team2) {
+            return "black";
+        }
+
+        return "red";
+    }
+    function getDetectTeam(player) {
+        if (player.role === "Ева" && player.hp > 1) {
+            return "Мирный";
+        }
+
+        return player.team;
+    }
+    function applyRole(playerId, role, team) {
+        const player = players[playerId];
+        player.role = role;
+        if (team === "Эдем") {role = team}
+        const roleInfo = roleData[role];
+        if (roleInfo) {
+            player.maxHp = roleInfo.maxHp ?? 3;
+            player.hp = roleInfo.hp ?? player.maxHp;
+        } else {
+            player.maxHp = 3;
+            player.hp = 3;
+        }
+        player.element.querySelector(".max-hp").textContent = player.maxHp;
+        player.element.querySelector(".hp").textContent = player.hp;
+        updateRoleUI(playerId);
+    }
+    function updateRoleUI(playerId) {
+        const player = players[playerId];
+        const panel =
+            player.element.querySelector(".extra-panel");
+        panel.innerHTML = "";
+        const roleInfo = roleData[player.team === "Эдем" ? "Эдем" : player.role];
+        if (roleInfo?.createUI) {
+            roleInfo.createUI(panel, playerId);
+        }
+    }
+    function getIcon(player, index) {
+        return player.element
+            .querySelectorAll(".status-icon")[index];
+    }
+    function setIcon(player, index, value) {
+        getIcon(player, index).style.opacity =
+            value ? "1" : "0.25";
+    }
+    function hasIcon(player, index) {
+        return getIcon(player, index).style.opacity == "1";
+    }
+    document.getElementById("nextDay").addEventListener("click", nextDay);
+    function nextDay() {
+        for (let id = 1; id <= 10; id++) {
+            const player = players[id];
+
+            const icons =
+                player.element.querySelectorAll(".status-icon");
+
+            const lost = icons[0];      // картинка №1
+            const temp = icons[1];      // картинка №2
+            const rags = icons[2];      // картинка №3
+
+            // Лохмотья
+            if (
+                rags.style.opacity == "1" &&
+                player.hp <= 0
+            ) {
+                rags.style.opacity = "0.25";
+                player.hp = 1;
+
+                player.element
+                    .querySelector(".hp")
+                    .textContent = "1";
+            }
+
+            // Эффект на 1 день спадает
+            temp.style.opacity = "0.25";
+
+            // Лост получает эффект каждый день
+            if (player.role === "Лост") {
+                lost.style.opacity = "1";
+            }
+        }
+    }
+</script>
